@@ -116,18 +116,15 @@ class MainActivity : AppCompatActivity() {
             isEnabled = false
             setTextColor(0xFF12150A.toInt())
             setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFFD7FF45.toInt()))
-            val size = dp(76)
-            val params = LinearLayout.LayoutParams(size, size).apply {
-                leftMargin = dp(26)
-                rightMargin = dp(26)
-            }
-            controls.addView(captureButton, params)
             setOnClickListener { takePhoto() }
         }
-        val spacer = View(this)
         controls.addView(switchButton, LinearLayout.LayoutParams(dp(90), dp(52)))
-        // Keep the layout balanced around the central shutter.
-        controls.addView(View(this), LinearLayout.LayoutParams(dp(90), dp(1)))
+        val shutterParams = LinearLayout.LayoutParams(dp(76), dp(76)).apply {
+            leftMargin = dp(26)
+            rightMargin = dp(26)
+        }
+        controls.addView(captureButton, shutterParams)
+        controls.addView(View(this), LinearLayout.LayoutParams(dp(90), dp(52)))
         bottom.addView(message)
         bottom.addView(controls)
         root.addView(bottom, FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
