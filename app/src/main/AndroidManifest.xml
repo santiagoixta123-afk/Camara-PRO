@@ -4,7 +4,9 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <application
         android:allowBackup="false"
+        android:icon="@drawable/ic_launcher_camera_pro"
         android:label="Cámara PRO"
+        android:roundIcon="@drawable/ic_launcher_camera_pro"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
         <activity android:name=".MainActivity" android:exported="true">
