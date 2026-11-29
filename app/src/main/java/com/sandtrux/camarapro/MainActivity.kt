@@ -2,6 +2,8 @@ package com.sandtrux.camarapro
 
 import android.Manifest
 import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.MediaStore
@@ -10,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -33,6 +36,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var message: TextView
     private lateinit var switchButton: Button
     private lateinit var captureButton: Button
+    private lateinit var profileImage: ImageView
+    private lateinit var profilePlaceholder: TextView
+    private var profileUri: Uri? = null
     private var cameraProvider: ProcessCameraProvider? = null
     private var imageCapture: ImageCapture? = null
     private var lensFacing = CameraSelector.LENS_FACING_BACK
@@ -42,6 +48,12 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) startCamera() else showCameraPermissionError()
+    }
+
+    private val profilePicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) setProfilePhoto(uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,23 +79,60 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(20), dp(12), dp(20), dp(12))
             setBackgroundColor(0x99090B0E.toInt())
         }
+        val titleStack = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         val title = TextView(this).apply {
             text = "CÁMARA PRO"
             textSize = 18f
             letterSpacing = 0.14f
             setTextColor(0xFFF4F4EE.toInt())
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
         }
         val subtitle = TextView(this).apply {
             text = "ETAPA 1 · CAPTURA BÁSICA"
             textSize = 11f
             letterSpacing = 0.08f
             setTextColor(0xFFD7FF45.toInt())
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(4), 0, 0)
         }
-        top.addView(title)
-        top.addView(subtitle)
+        titleStack.addView(title)
+        titleStack.addView(subtitle)
+        top.orientation = LinearLayout.HORIZONTAL
+        top.gravity = Gravity.CENTER_VERTICAL
+        top.addView(titleStack, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val avatar = FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(0xFFD7FF45.toInt())
+            }
+            clipToOutline = true
+            contentDescription = "Foto de perfil. Toca para elegir una imagen"
+            setOnClickListener { profilePicker.launch(arrayOf("image/*")) }
+        }
+        profileImage = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = View.GONE
+            contentDescription = "Foto de perfil"
+        }
+        profilePlaceholder = TextView(this).apply {
+            text = "👤"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF17200B.toInt())
+            contentDescription = "Elegir foto de perfil"
+        }
+        avatar.addView(profileImage, FrameLayout.LayoutParams(-1, -1))
+        avatar.addView(profilePlaceholder, FrameLayout.LayoutParams(-1, -1))
+        top.addView(avatar, LinearLayout.LayoutParams(dp(46), dp(46)).apply {
+            leftMargin = dp(12)
+        })
+        profileUri = getSharedPreferences("camera_pro_profile", MODE_PRIVATE)
+            .getString("profile_photo_uri", null)?.let(Uri::parse)
+        profileUri?.let { restoreProfilePhoto(it) }
         root.addView(top, FrameLayout.LayoutParams(-1, dp(68), Gravity.TOP))
 
         val bottom = LinearLayout(this).apply {
@@ -129,6 +178,35 @@ class MainActivity : AppCompatActivity() {
         bottom.addView(controls)
         root.addView(bottom, FrameLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         setContentView(root)
+    }
+
+
+    private fun setProfilePhoto(uri: Uri) {
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            getSharedPreferences("camera_pro_profile", MODE_PRIVATE).edit()
+                .putString("profile_photo_uri", uri.toString()).apply()
+            profileUri = uri
+            restoreProfilePhoto(uri)
+        } catch (_: SecurityException) {
+            Toast.makeText(this, "No se pudo guardar el acceso a esa foto. Elige otra imagen.", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "No se pudo cargar la foto de perfil.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun restoreProfilePhoto(uri: Uri) {
+        try {
+            profileImage.setImageURI(uri)
+            profileImage.visibility = View.VISIBLE
+            profilePlaceholder.visibility = View.GONE
+        } catch (_: Exception) {
+            profileImage.setImageDrawable(null)
+            profileImage.visibility = View.GONE
+            profilePlaceholder.visibility = View.VISIBLE
+            getSharedPreferences("camera_pro_profile", MODE_PRIVATE).edit()
+                .remove("profile_photo_uri").apply()
+        }
     }
 
     private fun hasCameraPermission(): Boolean =
